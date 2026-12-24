@@ -1,5 +1,7 @@
 # csv-diff
 
+> **This is a fork of [csv-diff](https://github.com/simonw/csv-diff) by Simon Willison**, with a few extra fixes. Go there for the original project and its releases on PyPI.
+
 [![PyPI](https://img.shields.io/pypi/v/csv-diff.svg)](https://pypi.org/project/csv-diff/)
 [![Changelog](https://img.shields.io/github/v/release/simonw/csv-diff?include_prereleases&label=changelog)](https://github.com/simonw/csv-diff/releases)
 [![Tests](https://github.com/simonw/csv-diff/workflows/Test/badge.svg)](https://github.com/simonw/csv-diff/actions?query=workflow%3ATest)
@@ -9,7 +11,17 @@ Tool for viewing the difference between two CSV, TSV or JSON files. See [Generat
 
 ## Installation
 
+You need Python 3.8 or later. To install the version in this repository, with the fixes listed in its [releases](https://github.com/peaceezen0519/csv-diff/releases):
+
+    pip install git+https://github.com/peaceezen0519/csv-diff@1.3
+
+To install the original version from PyPI:
+
     pip install csv-diff
+
+Check that it works:
+
+    csv-diff --version
 
 ## Usage
 
@@ -34,7 +46,7 @@ Consider two CSV files:
 
     1 row changed
 
-      Row 1
+      id: 1
         age: "4" => "5"
 
     1 row added
@@ -49,7 +61,14 @@ Consider two CSV files:
       name: Pancakes
       age: 2
 
-The `--key=id` option means that the `id` column should be treated as the unique key, to identify which records have changed.
+The `--key=id` option means that the `id` column should be treated as the unique key, to identify which records have changed. Every value in that column has to be different. If two rows share a key, `csv-diff` stops and says which row it is:
+
+    $ csv-diff one.csv two.csv --key=id
+    Error: one.csv: row 2 has the same 'id' as an earlier row: 1. Use a --key column where every value is different, or leave out --key.
+
+Without `--key`, rows are compared as a whole, so an edited row is shown as one row removed and one row added.
+
+Blank lines are skipped, and cells missing from the end of a short row count as empty.
 
 The tool will automatically detect if your files are comma- or tab-separated. You can over-ride this automatic detection and force the tool to use a specific format using `--format=tsv` or `--format=csv`.
 

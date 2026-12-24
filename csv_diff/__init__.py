@@ -2,19 +2,22 @@ import csv
 from dictdiffer import diff
 import json
 import hashlib
+import itertools
 
 
 def load_csv(fp, key=None, dialect=None):
     if dialect is None and fp.seekable():
         # Peek at first 1MB to sniff the delimiter and other dialect details
-        peek = fp.read(1024**2)
+        peek = _strip_bom(fp.read(1024**2))
         fp.seek(0)
         try:
             dialect = csv.Sniffer().sniff(peek, delimiters=",\t;")
         except csv.Error:
             # Oh well, we tried. Fallback to the default.
             pass
-    fp = csv.reader(fp, dialect=(dialect or "excel"))
+    fp = iter(fp)
+    first = [_strip_bom(line) for line in itertools.islice(fp, 1)]
+    fp = csv.reader(itertools.chain(first, fp), dialect=(dialect or "excel"))
     # csv.reader returns [] for a blank line
     lines = (line for line in fp if line)
     headings = next(lines, [])
@@ -26,6 +29,11 @@ def load_csv(fp, key=None, dialect=None):
             json.dumps(r, sort_keys=True).encode("utf8")
         ).hexdigest()
     return {keyfn(r): r for r in rows}
+
+
+def _strip_bom(text):
+    # Excel puts a byte order mark at the start of the UTF-8 files it saves
+    return text[1:] if text.startswith("\ufeff") else text
 
 
 def _make_row(headings, line):

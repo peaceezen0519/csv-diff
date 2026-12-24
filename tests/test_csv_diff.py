@@ -1,4 +1,4 @@
-from csv_diff import load_csv, load_json, compare
+from csv_diff import RepeatedKeyError, load_csv, load_json, compare
 import csv
 import io
 import pytest
@@ -175,3 +175,20 @@ def test_cells_over_the_csv_module_limit():
     rows = load_csv(io.StringIO("id,text\n1," + text), key="id")
     assert rows == {"1": {"id": "1", "text": text}}
     assert csv.field_size_limit() == limit
+
+
+def test_repeated_key_is_an_error():
+    with pytest.raises(RepeatedKeyError) as ex:
+        load_csv(io.StringIO("id,name\n1,Cleo\n2,Bo\n1,Dog"), key="id")
+    assert str(ex.value) == "row 3 has the same 'id' as an earlier row: 1"
+    with pytest.raises(RepeatedKeyError):
+        load_json(io.StringIO('[{"id": 1, "a": 1}, {"id": 1, "a": 2}]'), key="id")
+
+
+def test_identical_rows_are_counted_without_a_key():
+    two_copies = load_csv(io.StringIO("name\nCleo\nCleo\nBo"))
+    one_copy = load_csv(io.StringIO("name\nCleo\nBo"))
+    diff = compare(two_copies, one_copy)
+    assert diff["removed"] == [{"name": "Cleo"}]
+    assert diff["added"] == []
+    assert compare(one_copy, two_copies)["added"] == [{"name": "Cleo"}]

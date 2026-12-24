@@ -1,7 +1,7 @@
 import click
 import codecs
 import json as std_json
-from . import load_csv, load_json, compare, human_text
+from . import RepeatedKeyError, load_csv, load_json, compare, human_text
 
 
 def _open(filename, **kwargs):
@@ -72,11 +72,17 @@ def cli(previous, current, key, format, json, singular, plural, show_unchanged, 
         )
 
     def load(filename):
-        if format == "json":
-            return load_json(_open(filename), key=key)
-        else:
-            return load_csv(
-                _open(filename, newline=""), key=key, dialect=dialect.get(format)
+        try:
+            if format == "json":
+                return load_json(_open(filename), key=key)
+            else:
+                return load_csv(
+                    _open(filename, newline=""), key=key, dialect=dialect.get(format)
+                )
+        except RepeatedKeyError as ex:
+            raise click.ClickException(
+                "{}: {}. Use a --key column where every value is different, "
+                "or leave out --key.".format(filename, ex)
             )
 
     previous_data = load(previous)

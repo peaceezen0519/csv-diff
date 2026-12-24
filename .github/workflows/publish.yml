@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   test:
+    # Only the original project can upload to PyPI
+    if: github.repository == 'simonw/csv-diff'
     runs-on: ubuntu-latest
     strategy:
       matrix:

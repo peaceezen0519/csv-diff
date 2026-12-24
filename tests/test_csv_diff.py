@@ -1,5 +1,6 @@
-from csv_diff import load_csv, compare
+from csv_diff import load_csv, load_json, compare
 import io
+import pytest
 
 ONE = """id,name,age
 1,Cleo,4
@@ -115,3 +116,25 @@ def test_tsv():
         "columns_added": [],
         "columns_removed": [],
     } == diff
+
+
+@pytest.mark.parametrize("empty", ["", "id,name,age\n"])
+def test_empty_file_against_rows(empty):
+    rows = load_csv(io.StringIO(ONE), key="id")
+    nothing = load_csv(io.StringIO(empty), key="id")
+    assert nothing == {}
+    unchanged = {"changed": [], "columns_added": [], "columns_removed": []}
+    expected = [
+        {"id": "1", "name": "Cleo", "age": "4"},
+        {"id": "2", "name": "Pancakes", "age": "2"},
+    ]
+    assert compare(nothing, rows) == {"added": expected, "removed": [], **unchanged}
+    assert compare(rows, nothing) == {"added": [], "removed": expected, **unchanged}
+    assert compare(nothing, nothing) == {"added": [], "removed": [], **unchanged}
+
+
+def test_empty_json_list_against_rows():
+    nothing = load_json(io.StringIO("[]"), key="id")
+    rows = load_json(io.StringIO('[{"id": 1}]'), key="id")
+    assert compare(nothing, rows)["added"] == [{"id": 1}]
+    assert compare(rows, nothing)["removed"] == [{"id": 1}]

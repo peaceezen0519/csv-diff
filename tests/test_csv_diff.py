@@ -138,3 +138,22 @@ def test_empty_json_list_against_rows():
     rows = load_json(io.StringIO('[{"id": 1}]'), key="id")
     assert compare(nothing, rows)["added"] == [{"id": 1}]
     assert compare(rows, nothing)["removed"] == [{"id": 1}]
+
+
+def test_blank_lines_are_skipped():
+    with_blanks = "\n" + ONE.replace("\n", "\n\n") + "\n\n\n"
+    assert load_csv(io.StringIO(with_blanks), key="id") == load_csv(
+        io.StringIO(ONE), key="id"
+    )
+    assert load_csv(io.StringIO(with_blanks)) == load_csv(io.StringIO(ONE))
+
+
+def test_short_first_row_shows_the_real_change():
+    short = load_csv(io.StringIO("id,name,age\n1,Cleo\n2,Pancakes,2"), key="id")
+    full = load_csv(io.StringIO(ONE), key="id")
+    diff = compare(short, full)
+    assert diff["columns_added"] == []
+    assert diff["changed"] == [{"key": "1", "changes": {"age": ["", "4"]}}]
+    diff = compare(full, short)
+    assert diff["columns_removed"] == []
+    assert diff["changed"] == [{"key": "1", "changes": {"age": ["4", ""]}}]

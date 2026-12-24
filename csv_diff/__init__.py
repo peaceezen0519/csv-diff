@@ -15,8 +15,10 @@ def load_csv(fp, key=None, dialect=None):
             # Oh well, we tried. Fallback to the default.
             pass
     fp = csv.reader(fp, dialect=(dialect or "excel"))
-    headings = next(fp, [])
-    rows = [dict(zip(headings, line)) for line in fp]
+    # csv.reader returns [] for a blank line
+    lines = (line for line in fp if line)
+    headings = next(lines, [])
+    rows = [_make_row(headings, line) for line in lines]
     if key:
         keyfn = lambda r: r[key]
     else:
@@ -24,6 +26,12 @@ def load_csv(fp, key=None, dialect=None):
             json.dumps(r, sort_keys=True).encode("utf8")
         ).hexdigest()
     return {keyfn(r): r for r in rows}
+
+
+def _make_row(headings, line):
+    # Cells missing from the end of a short row count as empty
+    missing = [""] * (len(headings) - len(line))
+    return dict(zip(headings, line + missing))
 
 
 def load_json(fp, key=None):

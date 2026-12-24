@@ -1,4 +1,5 @@
 from csv_diff import load_csv, load_json, compare
+import csv
 import io
 import pytest
 
@@ -166,3 +167,11 @@ def test_byte_order_mark_is_not_part_of_the_first_heading(header, dialect):
     assert load_csv(io.StringIO(text), key="id", dialect=dialect) == load_csv(
         io.StringIO(ONE), key="id"
     )
+
+
+def test_cells_over_the_csv_module_limit():
+    limit = csv.field_size_limit()
+    text = "x" * (limit + 1)
+    rows = load_csv(io.StringIO("id,text\n1," + text), key="id")
+    assert rows == {"1": {"id": "1", "text": text}}
+    assert csv.field_size_limit() == limit

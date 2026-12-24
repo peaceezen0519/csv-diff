@@ -3,6 +3,7 @@ from dictdiffer import diff
 import json
 import hashlib
 import itertools
+from contextlib import contextmanager
 
 
 def load_csv(fp, key=None, dialect=None):
@@ -20,8 +21,9 @@ def load_csv(fp, key=None, dialect=None):
     fp = csv.reader(itertools.chain(first, fp), dialect=(dialect or "excel"))
     # csv.reader returns [] for a blank line
     lines = (line for line in fp if line)
-    headings = next(lines, [])
-    rows = [_make_row(headings, line) for line in lines]
+    with _allow_long_cells():
+        headings = next(lines, [])
+        rows = [_make_row(headings, line) for line in lines]
     if key:
         keyfn = lambda r: r[key]
     else:
@@ -29,6 +31,19 @@ def load_csv(fp, key=None, dialect=None):
             json.dumps(r, sort_keys=True).encode("utf8")
         ).hexdigest()
     return {keyfn(r): r for r in rows}
+
+
+@contextmanager
+def _allow_long_cells():
+    # The csv module refuses cells over 131,072 characters by default. The limit
+    # is shared by the whole program, so put it back afterwards. It has to fit in
+    # a C long, which is 32 bits on Windows.
+    previous = csv.field_size_limit()
+    csv.field_size_limit(max(previous, 2**31 - 1))
+    try:
+        yield
+    finally:
+        csv.field_size_limit(previous)
 
 
 def _strip_bom(text):

@@ -300,3 +300,15 @@ def test_diff_with_extras(tmpdir):
     """
     ).strip()
     assert result.output.strip() == expected
+
+
+def test_empty_previous_file(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write("")
+    two = tmpdir / "two.csv"
+    two.write(TWO)
+    result = CliRunner().invoke(
+        cli.cli, [str(one), str(two), "--key", "id"], catch_exceptions=False
+    )
+    assert 0 == result.exit_code
+    assert result.output.startswith("2 rows added\n")

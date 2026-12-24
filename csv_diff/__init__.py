@@ -6,6 +6,10 @@ import itertools
 from contextlib import contextmanager
 
 
+class RepeatedKeyError(ValueError):
+    "Two rows have the same value in the key column"
+
+
 def load_csv(fp, key=None, dialect=None):
     if dialect is None and fp.seekable():
         # Peek at first 1MB to sniff the delimiter and other dialect details
@@ -24,13 +28,7 @@ def load_csv(fp, key=None, dialect=None):
     with _allow_long_cells():
         headings = next(lines, [])
         rows = [_make_row(headings, line) for line in lines]
-    if key:
-        keyfn = lambda r: r[key]
-    else:
-        keyfn = lambda r: hashlib.sha1(
-            json.dumps(r, sort_keys=True).encode("utf8")
-        ).hexdigest()
-    return {keyfn(r): r for r in rows}
+    return _index_rows(rows, key)
 
 
 @contextmanager
@@ -57,19 +55,40 @@ def _make_row(headings, line):
     return dict(zip(headings, line + missing))
 
 
+def _index_rows(rows, key):
+    indexed = {}
+    copies = {}
+    for i, row in enumerate(rows, 1):
+        if key:
+            row_key = row[key]
+            if row_key in indexed:
+                raise RepeatedKeyError(
+                    "row {} has the same '{}' as an earlier row: {}".format(
+                        i, key, row_key
+                    )
+                )
+        else:
+            row_key = hashlib.sha1(
+                json.dumps(row, sort_keys=True).encode("utf8")
+            ).hexdigest()
+            # Count identical rows, so that adding or removing a copy is noticed
+            copies[row_key] = copies.get(row_key, 0) + 1
+            if copies[row_key] > 1:
+                row_key = "{}-{}".format(row_key, copies[row_key])
+        indexed[row_key] = row
+    return indexed
+
+
 def load_json(fp, key=None):
     raw_list = json.load(fp)
     assert isinstance(raw_list, list)
     common_keys = set()
     for item in raw_list:
         common_keys.update(item.keys())
-    if key:
-        keyfn = lambda r: r[key]
-    else:
-        keyfn = lambda r: hashlib.sha1(
-            json.dumps(r, sort_keys=True).encode("utf8")
-        ).hexdigest()
-    return {keyfn(r): _simplify_json_row(r, common_keys) for r in raw_list}
+    return {
+        row_key: _simplify_json_row(r, common_keys)
+        for row_key, r in _index_rows(raw_list, key).items()
+    }
 
 
 def _simplify_json_row(r, common_keys):

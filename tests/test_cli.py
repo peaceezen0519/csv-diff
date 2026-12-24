@@ -340,3 +340,13 @@ def test_json_file_with_byte_order_mark(tmpdir, json_files):
     without = CliRunner().invoke(cli.cli, [one, two] + args)
     assert 0 == with_mark.exit_code
     assert with_mark.output == without.output
+
+
+def test_repeated_key(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write("id,name\n1,Cleo\n1,Dog")
+    two = tmpdir / "two.csv"
+    two.write("id,name\n1,Dog")
+    result = CliRunner().invoke(cli.cli, [str(one), str(two), "--key", "id"])
+    assert 1 == result.exit_code
+    assert "one.csv: row 2 has the same 'id' as an earlier row: 1" in result.output

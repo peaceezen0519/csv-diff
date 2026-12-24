@@ -1,6 +1,15 @@
 import click
+import codecs
 import json as std_json
 from . import load_csv, load_json, compare, human_text
+
+
+def _open(filename, **kwargs):
+    # Files that start with a UTF-8 byte order mark, such as those saved by Excel,
+    # are UTF-8 whatever the default encoding of this computer is
+    with open(filename, "rb") as fp:
+        has_bom = fp.read(len(codecs.BOM_UTF8)) == codecs.BOM_UTF8
+    return open(filename, encoding="utf-8-sig" if has_bom else None, **kwargs)
 
 
 @click.command()
@@ -64,10 +73,10 @@ def cli(previous, current, key, format, json, singular, plural, show_unchanged, 
 
     def load(filename):
         if format == "json":
-            return load_json(open(filename), key=key)
+            return load_json(_open(filename), key=key)
         else:
             return load_csv(
-                open(filename, newline=""), key=key, dialect=dialect.get(format)
+                _open(filename, newline=""), key=key, dialect=dialect.get(format)
             )
 
     previous_data = load(previous)

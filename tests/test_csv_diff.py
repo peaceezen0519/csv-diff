@@ -157,3 +157,12 @@ def test_short_first_row_shows_the_real_change():
     diff = compare(full, short)
     assert diff["columns_removed"] == []
     assert diff["changed"] == [{"key": "1", "changes": {"age": ["4", ""]}}]
+
+
+@pytest.mark.parametrize("header", ["id,name,age", '"id","name","age"'])
+@pytest.mark.parametrize("dialect", [None, "excel"])
+def test_byte_order_mark_is_not_part_of_the_first_heading(header, dialect):
+    text = "\ufeff" + ONE.replace("id,name,age", header)
+    assert load_csv(io.StringIO(text), key="id", dialect=dialect) == load_csv(
+        io.StringIO(ONE), key="id"
+    )

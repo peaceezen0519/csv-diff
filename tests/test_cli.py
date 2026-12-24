@@ -312,3 +312,31 @@ def test_empty_previous_file(tmpdir):
     )
     assert 0 == result.exit_code
     assert result.output.startswith("2 rows added\n")
+
+
+@pytest.mark.parametrize("extra_args", [[], ["--format", "csv"]])
+def test_file_with_byte_order_mark(tmpdir, extra_args):
+    one = tmpdir / "one.csv"
+    one.write_binary(b"\xef\xbb\xbf" + ONE.replace("Cleo", "Cléo").encode("utf-8"))
+    two = tmpdir / "two.csv"
+    two.write_binary(b"\xef\xbb\xbf" + TWO.replace("Cleo", "Cléo").encode("utf-8"))
+    result = CliRunner().invoke(
+        cli.cli,
+        [str(one), str(two), "--key", "id", "--json"] + extra_args,
+        catch_exceptions=False,
+    )
+    assert json.loads(result.output)["changed"] == [
+        {"key": "1", "changes": {"age": ["4", "5"]}}
+    ]
+
+
+def test_json_file_with_byte_order_mark(tmpdir, json_files):
+    one, two = json_files
+    marked = tmpdir / "marked.json"
+    with open(one, "rb") as fp:
+        marked.write_binary(b"\xef\xbb\xbf" + fp.read())
+    args = ["--key", "id", "--format", "json", "--json"]
+    with_mark = CliRunner().invoke(cli.cli, [str(marked), two] + args)
+    without = CliRunner().invoke(cli.cli, [one, two] + args)
+    assert 0 == with_mark.exit_code
+    assert with_mark.output == without.output
